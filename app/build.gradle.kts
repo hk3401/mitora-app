@@ -10,8 +10,8 @@ android {
         applicationId = "kr.co.hkai.mitora"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.5.0"
+        versionCode = 6
+        versionName = "1.5.1"
     }
     // 같은 키로 서명해야 새 버전을 지우지 않고 덮어 설치할 수 있습니다.
     // (Play 스토어 배포 시에는 별도 보관하는 정식 키로 바꾸세요)

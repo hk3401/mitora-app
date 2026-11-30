@@ -33,6 +33,7 @@ class MainActivity : AppCompatActivity() {
     private var connectView: View? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var triedAlt = false
+    private var failedUrl = ""
     private var remoteView: View? = null
     private var waitVpn = false
     // v1.5.0: 폴더블(Z 폴드·플립) 화면 크기 변화 대응 — 넓은 화면에서는 가운데 정렬
@@ -98,6 +99,7 @@ class MainActivity : AppCompatActivity() {
         web.webViewClient = object : WebViewClient() {
             override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
                 if (!req.isForMainFrame) return
+                failedUrl = req.url.toString()
                 // 매장 와이파이 주소 ↔ Tailscale(외부) 주소 자동 전환
                 val alt = altUrl(req.url.toString())
                 if (alt != null && !triedAlt) {
@@ -108,12 +110,17 @@ class MainActivity : AppCompatActivity() {
                 }
                 val hasTs = !(prefs.getString("ts_url", "") ?: "").isEmpty()
                 if (hasTs && !Ts.vpnOn(this@MainActivity)) {
-                    showRemoteHelper("PC에 연결할 수 없습니다.\n매장 밖이라면 Tailscale을 켜야 합니다.")
+                    showRemoteHelper("PC에 연결할 수 없습니다.\n매장 밖이라면 휴대폰의 Tailscale을 켜야 합니다.")
+                    return
+                }
+                if (hasTs && !Ts.onWifi(this@MainActivity)) {
+                    showRemoteHelper("Tailscale은 켜져 있지만 PC에 닿지 않습니다.\n① PC가 켜져 있고 비서가 실행 중인지\n② PC의 Tailscale이 '연결됨'인지 (같은 계정)\n③ PC 비서 [설정 › 원격 접속]에서 [③ 매장 밖 접속 허용]을 눌렀는지 확인하세요.")
                     return
                 }
                 showConnect("PC에 연결할 수 없습니다.\nPC가 켜져 있는지, 같은 와이파이 또는 Tailscale이 켜져 있는지 확인하세요.")
             }
-            override fun onPageFinished(view: WebView, url: String) { triedAlt = false }
+            // v1.5.1: 오류 페이지가 끝나도 triedAlt를 풀지 않음 (와이파이↔Tailscale 주소를 끝없이 오가던 문제)
+            override fun onPageFinished(view: WebView, url: String) { if (url != failedUrl) { triedAlt = false; failedUrl = "" } }
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 val base = prefs.getString("base", "") ?: ""
                 val url = req.url.toString()
