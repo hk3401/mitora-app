@@ -35,6 +35,23 @@ class MainActivity : AppCompatActivity() {
     private var triedAlt = false
     private var remoteView: View? = null
     private var waitVpn = false
+    // v1.5.0: 폴더블(Z 폴드·플립) 화면 크기 변화 대응 — 넓은 화면에서는 가운데 정렬
+    private var connectBox: View? = null
+    private var remoteBox: View? = null
+    private fun sidePad(base: Int): Int {
+        val dp = resources.displayMetrics.density
+        val w = resources.configuration.screenWidthDp
+        val extra = if (w > 560) (w - 520) / 2 else 0
+        return ((base + extra) * dp).toInt()
+    }
+    private fun fitBoxes() {
+        connectBox?.let { it.setPadding(sidePad(28), it.paddingTop, sidePad(28), it.paddingBottom) }
+        remoteBox?.let { it.setPadding(sidePad(20), it.paddingTop, sidePad(20), it.paddingBottom) }
+    }
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        fitBoxes()
+    }
 
     /** 저장된 두 주소(매장 와이파이 / Tailscale) 중 지금 실패한 것이 아닌 쪽을 돌려준다 */
     private fun altUrl(failed: String): String? {
@@ -173,9 +190,10 @@ class MainActivity : AppCompatActivity() {
         val installed = Ts.installed(this)
         val vpn = Ts.vpnOn(this)
         val tsUrl = prefs.getString("ts_url", "") ?: ""
-        val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#F3F6F4")); isClickable = true }
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20), px(24), px(20), px(24)) }
+        val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#F4F6F8")); isClickable = true }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(sidePad(20), px(24), sidePad(20), px(24)) }
         scroll.addView(box)
+        remoteBox = box
         fun text(t: String, size: Float, color: String = "#10201C", bold: Boolean = false) = TextView(this).apply {
             text = t; textSize = size; setTextColor(Color.parseColor(color)); if (bold) typeface = Typeface.DEFAULT_BOLD
             setPadding(0, 0, 0, px(8))
@@ -192,7 +210,7 @@ class MainActivity : AppCompatActivity() {
             card.addView(text("${if (done) "✔" else n.toString() + "."}  $title", 17f, if (done) "#0B7A33" else "#10201C", true))
             card.addView(text(desc, 14f, "#5A6C66"))
             if (btn != null && act != null) card.addView(Button(this).apply {
-                text = btn; setBackgroundColor(Color.parseColor("#00463C")); setTextColor(Color.WHITE)
+                text = btn; setBackgroundColor(Color.parseColor("#0E8F3A")); setTextColor(Color.WHITE)
                 setOnClickListener { act() }
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(48)))
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -248,10 +266,11 @@ class MainActivity : AppCompatActivity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#00463C"))
-            setPadding((28 * dp).toInt(), (28 * dp).toInt(), (28 * dp).toInt(), (28 * dp).toInt())
+            setBackgroundColor(Color.parseColor("#0E8F3A"))
+            setPadding(sidePad(28), (28 * dp).toInt(), sidePad(28), (28 * dp).toInt())
             isClickable = true
         }
+        connectBox = box
         fun tv(t: String, size: Float, color: String, bold: Boolean = false) = TextView(this).apply {
             text = t; textSize = size; setTextColor(Color.parseColor(color)); gravity = Gravity.CENTER
             if (bold) typeface = Typeface.DEFAULT_BOLD
@@ -260,11 +279,11 @@ class MainActivity : AppCompatActivity() {
         box.addView(ImageView(this).apply { setImageResource(R.drawable.ic_fg_logo) },
             LinearLayout.LayoutParams((120 * dp).toInt(), (120 * dp).toInt()))
         box.addView(tv("MITORA AI 비서", 26f, "#FFFFFF", true))
-        box.addView(tv(message ?: "PC의 비서 창에서 [휴대폰] 버튼을 누르고\n나오는 QR 코드를 찍어 주세요.", 16f, "#E6F5C8"))
+        box.addView(tv(message ?: "PC의 비서 창에서 [휴대폰] 버튼을 누르고\n나오는 QR 코드를 찍어 주세요.", 16f, "#E8F8EE"))
 
         val scan = Button(this).apply {
             text = "QR 코드 찍기"; textSize = 18f
-            setBackgroundColor(Color.parseColor("#E6F5C8")); setTextColor(Color.parseColor("#00463C"))
+            setBackgroundColor(Color.parseColor("#E8F8EE")); setTextColor(Color.parseColor("#0E8F3A"))
             setOnClickListener { scanQr() }
         }
         box.addView(scan, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (56 * dp).toInt()))
@@ -291,8 +310,11 @@ class MainActivity : AppCompatActivity() {
         }
         val lp2 = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (52 * dp).toInt()); lp2.topMargin = (18 * dp).toInt()
         box.addView(tsBtn, lp2)
-        connectView = box
-        root.addView(box, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        // 플립 커버 화면처럼 작은 화면에서도 잘리지 않도록 스크롤 가능하게
+        val sv = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(Color.parseColor("#0E8F3A")); isClickable = true }
+        sv.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        connectView = sv
+        root.addView(sv, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     }
 
     private fun scanQr() {
